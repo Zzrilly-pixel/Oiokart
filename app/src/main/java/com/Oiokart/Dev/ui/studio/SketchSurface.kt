@@ -163,7 +163,7 @@ fun SketchSurface(state: StudioState, modifier: Modifier = Modifier) {
             }
         }
 
-        // layer 2: ink
+        // layer 2: erasable ink
         Canvas(
             Modifier
                 .fillMaxSize()
@@ -179,25 +179,40 @@ fun SketchSurface(state: StudioState, modifier: Modifier = Modifier) {
                     for (l in state.layers) {
                         when (l) {
                             is Ink -> drawInk(l)
-                            is TextLayer -> {
-                                drawTextLayer(l)
-                                if (editingText && l === state.selectedText) {
-                                    val bounds = l.bounds()
-                                    drawRect(
-                                        color = selectionColor,
-                                        topLeft = Offset(bounds.left, bounds.top),
-                                        size = Size(bounds.width, bounds.height),
-                                        style = Stroke(
-                                            width = dashWidth / fit.scale,
-                                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(16f, 10f)),
-                                        ),
-                                    )
-                                }
-                            }
+                            is TextLayer -> Unit
                             is PhotoLayer -> Unit
                         }
                     }
                     state.draft?.let { drawInk(it) }
+                }
+            }
+        }
+
+        // Text stays editable and is not affected by the ink eraser.
+        Canvas(Modifier.fillMaxSize()) {
+            val fmt = state.format
+            val fit = fitPage(size, fmt.w, fmt.h, margin)
+            withTransform({
+                translate(fit.origin.x, fit.origin.y)
+                scale(fit.scale, fit.scale, Offset.Zero)
+            }) {
+                clipRect(0f, 0f, fmt.w, fmt.h) {
+                    for (layer in state.layers) {
+                        if (layer !is TextLayer) continue
+                        drawTextLayer(layer)
+                        if (editingText && layer === state.selectedText) {
+                            val bounds = layer.bounds()
+                            drawRect(
+                                color = selectionColor,
+                                topLeft = Offset(bounds.left, bounds.top),
+                                size = Size(bounds.width, bounds.height),
+                                style = Stroke(
+                                    width = dashWidth / fit.scale,
+                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(16f, 10f)),
+                                ),
+                            )
+                        }
+                    }
                 }
             }
         }

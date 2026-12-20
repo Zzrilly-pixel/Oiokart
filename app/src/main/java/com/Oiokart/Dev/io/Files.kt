@@ -60,7 +60,7 @@ private fun stamp(): String = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).for
 // ------------------------------------------------------------------------------------------------
 
 /**
- * Renders the finished page at 2x (long side 2000 px): paper, then photos, then ink.
+ * Renders the finished page at 2x (long side 2000 px): paper, photos, ink, then editable text.
  * Guides are not included. Pass a copy of the layer list so it is safe to call off the main thread.
  */
 fun renderPage(layers: List<Layer>, paper: Color, format: PageFormat): Bitmap {
@@ -69,17 +69,11 @@ fun renderPage(layers: List<Layer>, paper: Color, format: PageFormat): Bitmap {
     val h = (format.h * f).toInt()
     val canvasSize = Size(w.toFloat(), h.toFloat())
 
-    // ink goes on its own transparent layer so the eraser only removes ink, never paper or photos
+    // Ink goes on its own transparent layer so the eraser never removes photos or text.
     val inkLayer = ImageBitmap(w, h)
     CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(inkLayer), canvasSize) {
         scale(f, Offset.Zero) {
-            for (l in layers) {
-                when (l) {
-                    is Ink -> drawInk(l)
-                    is TextLayer -> drawTextLayer(l)
-                    is PhotoLayer -> Unit
-                }
-            }
+            for (l in layers) if (l is Ink) drawInk(l)
         }
     }
 
@@ -90,6 +84,9 @@ fun renderPage(layers: List<Layer>, paper: Color, format: PageFormat): Bitmap {
             for (l in layers) if (l is PhotoLayer) drawPhotoLayer(l)
         }
         drawImage(inkLayer)
+        scale(f, Offset.Zero) {
+            for (l in layers) if (l is TextLayer) drawTextLayer(l)
+        }
     }
     return out.asAndroidBitmap()
 }
