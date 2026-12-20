@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Single-colour version for Android 13+ themed icons. Even-odd fill: body, hole for the inner square, core filled again. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:pivotX="0"
+        android:pivotY="0"
+        android:scaleX="0.0865"
+        android:scaleY="0.0865"
+        android:translateX="27"
+        android:translateY="27">
+        <path
+            android:fillColor="#000000"
+            android:fillType="evenOdd"
+            android:pathData="M125,63 H499 V126 H562 V500 H499 V562 H125 V500 H62 V126 H125 Z M188,189 H436 V437 H188 Z M250,251 H374 V375 H250 Z" />
+    </group>
+</vector>

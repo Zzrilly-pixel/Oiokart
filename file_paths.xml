@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Drawings are copied here only while the share sheet is open; the folder is cleared on the next share. -->
+    <cache-path name="shared" path="shared/" />
+</paths>

@@ -1,0 +1,52 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Build debug APK
+        run: gradle :app:assembleDebug --stacktrace
+
+      - name: Name the APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk Oiokart-debug.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Oiokart-debug-apk
+          path: Oiokart-debug.apk
+
+      - name: Publish GitHub Release
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Oiokart build ${{ github.run_number }}
+          body: |
+            Debug build of Oiokart (com.Oiokart.Dev).
+            Download Oiokart-debug.apk, open it on your Android phone and allow installs from your browser or file manager when asked.
+          files: Oiokart-debug.apk
+          make_latest: true
