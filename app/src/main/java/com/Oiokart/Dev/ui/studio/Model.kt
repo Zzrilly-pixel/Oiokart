@@ -14,7 +14,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.luminance
 import android.graphics.Paint
 import android.graphics.Typeface
-import java.nio.ByteBuffer
+import java.io.File
 import kotlin.math.abs
 import kotlin.math.min
 
@@ -98,8 +98,13 @@ class ImportedFont(val name: String, val bytes: ByteArray, val typeface: Typefac
 
 fun importedFontFromBytes(name: String, bytes: ByteArray): ImportedFont {
     require(bytes.isNotEmpty() && bytes.size <= 16 * 1024 * 1024) { "Font file must be between 1 byte and 16 MB." }
-    val typeface = Typeface.Builder(ByteBuffer.wrap(bytes)).build()
-    return ImportedFont(name, bytes, typeface)
+    val temporaryFont = File.createTempFile("oiokart-font-", ".tmp")
+    return try {
+        temporaryFont.writeBytes(bytes)
+        ImportedFont(name, bytes, Typeface.createFromFile(temporaryFont))
+    } finally {
+        temporaryFont.delete()
+    }
 }
 
 @Stable
