@@ -7,10 +7,14 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.luminance
+import android.graphics.Paint
+import android.graphics.Typeface
+import java.nio.ByteBuffer
 import kotlin.math.abs
 import kotlin.math.min
 
@@ -24,6 +28,9 @@ enum class Tool(val label: String, val freehand: Boolean) {
 
     /** Not a brush: drag to move the selected photo, pinch to resize it. */
     Photo("Photo", false),
+
+    /** Tap and drag text layers to position them. */
+    Text("Text", false),
 }
 
 /** Page sizes. Units are abstract: the long side is always 1000, so drawings survive rotation and resizing. */
@@ -87,6 +94,49 @@ class PhotoLayer(
         abs(p.x - center.x) <= width / 2f && abs(p.y - center.y) <= height / 2f
 }
 
+class ImportedFont(val name: String, val bytes: ByteArray, val typeface: Typeface)
+
+fun importedFontFromBytes(name: String, bytes: ByteArray): ImportedFont {
+    require(bytes.isNotEmpty() && bytes.size <= 16 * 1024 * 1024) { "Font file must be between 1 byte and 16 MB." }
+    val typeface = Typeface.Builder(ByteBuffer.wrap(bytes)).build()
+    return ImportedFont(name, bytes, typeface)
+}
+
+@Stable
+class TextLayer(
+    val text: String,
+    color: Color,
+    size: Float,
+    font: ImportedFont?,
+    center: Offset,
+) : Layer {
+    var center by mutableStateOf(center)
+    var color by mutableStateOf(color)
+    var size by mutableFloatStateOf(size)
+    var font by mutableStateOf(font)
+
+    fun contains(point: Offset): Boolean {
+        val bounds = bounds()
+        return bounds.contains(point)
+    }
+
+    fun bounds(): Rect {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = size
+            typeface = font?.typeface ?: Typeface.DEFAULT
+        }
+        val lines = text.split('\n')
+        val width = lines.maxOfOrNull { paint.measureText(it) }?.coerceAtLeast(size) ?: size
+        val height = (paint.fontMetrics.descent - paint.fontMetrics.ascent) * lines.size
+        return Rect(
+            center.x - width / 2f - 24f,
+            center.y - height / 2f - 24f,
+            center.x + width / 2f + 24f,
+            center.y + height / 2f + 24f,
+        )
+    }
+}
+
 /** A drawing loaded from a project file. */
 class ProjectData(
     val format: PageFormat,
@@ -111,6 +161,9 @@ class StudioState {
     /** The stroke being drawn right now. */
     var draft by mutableStateOf<Ink?>(null)
     var selectedPhoto by mutableStateOf<PhotoLayer?>(null)
+    var selectedText by mutableStateOf<TextLayer?>(null)
+    var importedFont by mutableStateOf<ImportedFont?>(null)
+    var textSize by mutableFloatStateOf(72f)
 
     val canUndo: Boolean get() = layers.isNotEmpty()
     val canRedo: Boolean get() = redoStack.isNotEmpty()
@@ -145,6 +198,7 @@ class StudioState {
         if (layers.isEmpty()) return
         val l = layers.removeAt(layers.lastIndex)
         if (l === selectedPhoto) selectedPhoto = layers.lastOrNull { it is PhotoLayer } as PhotoLayer?
+        if (l === selectedText) selectedText = layers.lastOrNull { it is TextLayer } as TextLayer?
         redoStack.add(l)
     }
 
@@ -153,12 +207,14 @@ class StudioState {
         val l = redoStack.removeAt(redoStack.lastIndex)
         layers.add(l)
         if (l is PhotoLayer) selectedPhoto = l
+        if (l is TextLayer) selectedText = l
     }
 
     fun clear() {
         layers.clear()
         redoStack.clear()
         selectedPhoto = null
+        selectedText = null
         draft = null
     }
 
@@ -172,7 +228,18 @@ class StudioState {
 
     fun pickColor(c: Color) {
         color = c
+        if (tool == Tool.Text) selectedText?.color = c
         if (tool == Tool.Eraser || tool == Tool.Photo) tool = Tool.Pen
+    }
+
+    fun setTextSize(value: Float) {
+        textSize = value
+        if (tool == Tool.Text) selectedText?.size = value
+    }
+
+    fun setImportedFont(font: ImportedFont) {
+        importedFont = font
+        if (tool == Tool.Text) selectedText?.font = font
     }
 
     // ---- photos ----
@@ -188,6 +255,35 @@ class StudioState {
         redoStack.clear()
         selectedPhoto = p
         tool = Tool.Photo
+    }
+
+    fun addText(text: String) {
+        val value = text.trim()
+        if (value.isEmpty()) return
+        val layer = TextLayer(
+            text = value,
+            color = color,
+            size = textSize,
+            font = importedFont,
+            center = Offset(format.w / 2f, format.h / 2f),
+        )
+        layers.add(layer)
+        redoStack.clear()
+        selectedText = layer
+        tool = Tool.Text
+    }
+
+    fun selectTextAt(pagePoint: Offset): TextLayer? {
+        val hit = layers.lastOrNull { it is TextLayer && it.contains(pagePoint) } as? TextLayer
+        selectedText = hit
+        return hit
+    }
+
+    fun removeSelectedText() {
+        val text = selectedText ?: return
+        layers.remove(text)
+        selectedText = null
+        redoStack.clear()
     }
 
     fun fitToPage(p: PhotoLayer) {
@@ -217,6 +313,8 @@ class StudioState {
         guide = project.guide
         draft = null
         selectedPhoto = layers.lastOrNull { it is PhotoLayer } as PhotoLayer?
+        selectedText = layers.lastOrNull { it is TextLayer } as TextLayer?
+        importedFont = selectedText?.font
         tool = Tool.Pen
     }
 }

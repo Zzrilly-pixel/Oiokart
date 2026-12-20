@@ -35,8 +35,8 @@ import androidx.compose.ui.unit.dp
 
 /**
  * The page. Touch positions are converted to page units, so a drawing keeps its shape when the phone rotates,
- * the window resizes or the page format changes. Two stacked layers: paper, photos and guides underneath;
- * ink on top in its own offscreen layer so the eraser removes ink only.
+ * the window resizes or the page format changes. Paper, photos and guides are underneath; ink and text
+ * share an offscreen layer so the eraser removes ink only.
  */
 @Composable
 fun SketchSurface(state: StudioState, modifier: Modifier = Modifier) {
@@ -47,6 +47,7 @@ fun SketchSurface(state: StudioState, modifier: Modifier = Modifier) {
     val frameWidth = with(density) { 2.dp.toPx() }
     val dashWidth = with(density) { 2.dp.toPx() }
     val moving = state.tool == Tool.Photo
+    val editingText = state.tool == Tool.Text
     val frameColor = cs.onSurface
     val shadowColor = cs.outline
     val selectionColor = cs.primary
@@ -55,8 +56,26 @@ fun SketchSurface(state: StudioState, modifier: Modifier = Modifier) {
         modifier
             .background(cs.surfaceVariant)
             .clipToBounds()
-            .pointerInput(moving) {
-                if (!moving) {
+            .pointerInput(moving, editingText) {
+                if (editingText) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        down.consume()
+                        val fit = fitPage(
+                            Size(size.width.toFloat(), size.height.toFloat()),
+                            state.format.w, state.format.h, margin,
+                        )
+                        val selected = state.selectTextAt((down.position - fit.origin) / fit.scale)
+                        if (selected != null) {
+                            var last = down.position
+                            drag(down.id) { change ->
+                                change.consume()
+                                selected.center += (change.position - last) / fit.scale
+                                last = change.position
+                            }
+                        }
+                    }
+                } else if (!moving) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         down.consume()
@@ -86,7 +105,7 @@ fun SketchSurface(state: StudioState, modifier: Modifier = Modifier) {
                     }
                 }
             }
-            .pointerInput(moving) {
+            .pointerInput(moving, editingText) {
                 if (moving) {
                     detectTapGestures { pos ->
                         val fit = fitPage(
@@ -97,7 +116,7 @@ fun SketchSurface(state: StudioState, modifier: Modifier = Modifier) {
                     }
                 }
             }
-            .pointerInput(moving) {
+            .pointerInput(moving, editingText) {
                 if (moving) {
                     detectTransformGestures { _, pan, zoom, _ ->
                         val photo = state.selectedPhoto ?: return@detectTransformGestures
@@ -157,7 +176,27 @@ fun SketchSurface(state: StudioState, modifier: Modifier = Modifier) {
                 scale(fit.scale, fit.scale, Offset.Zero)
             }) {
                 clipRect(0f, 0f, fmt.w, fmt.h) {
-                    for (l in state.layers) if (l is Ink) drawInk(l)
+                    for (l in state.layers) {
+                        when (l) {
+                            is Ink -> drawInk(l)
+                            is TextLayer -> {
+                                drawTextLayer(l)
+                                if (editingText && l === state.selectedText) {
+                                    val bounds = l.bounds()
+                                    drawRect(
+                                        color = selectionColor,
+                                        topLeft = Offset(bounds.left, bounds.top),
+                                        size = Size(bounds.width, bounds.height),
+                                        style = Stroke(
+                                            width = dashWidth / fit.scale,
+                                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(16f, 10f)),
+                                        ),
+                                    )
+                                }
+                            }
+                            is PhotoLayer -> Unit
+                        }
+                    }
                     state.draft?.let { drawInk(it) }
                 }
             }
@@ -172,7 +211,7 @@ fun SketchSurface(state: StudioState, modifier: Modifier = Modifier) {
         ) {
             val onPaper = if (state.paper.color.luminance() > 0.5f) Color(0x66000000) else Color(0x80FFFFFF)
             Text(
-                text = "Draw anywhere on the page,\nor add a photo to start.",
+                text = "Draw anywhere on the page,\nor add text or a photo to start.",
                 color = onPaper,
                 style = MaterialTheme.typography.bodyLarge,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,

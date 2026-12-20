@@ -72,6 +72,7 @@ val Tool.glyph: Glyph
         Tool.Rectangle -> Glyphs.Rect
         Tool.Oval -> Glyphs.Oval
         Tool.Photo -> Glyphs.Image
+        Tool.Text -> Glyphs.Text
     }
 
 @Composable
@@ -85,6 +86,7 @@ fun StudioScreen(
     var showCanvas by remember { mutableStateOf(false) }
     var showColor by remember { mutableStateOf(false) }
     var showClear by remember { mutableStateOf(false) }
+    var showAddText by remember { mutableStateOf(false) }
 
     BoxWithConstraints(
         modifier
@@ -116,6 +118,8 @@ fun StudioScreen(
                         state = state,
                         onCustomColor = { showColor = true },
                         onAddPhoto = actions.onAddPhoto,
+                        onAddText = { showAddText = true },
+                        onImportFont = actions.onImportFont,
                     )
                 }
             } else {
@@ -133,6 +137,8 @@ fun StudioScreen(
                         state = state,
                         onCustomColor = { showColor = true },
                         onAddPhoto = actions.onAddPhoto,
+                        onAddText = { showAddText = true },
+                        onImportFont = actions.onImportFont,
                     )
                 }
             }
@@ -140,6 +146,12 @@ fun StudioScreen(
     }
 
     if (showFile) FileDialog(actions) { showFile = false }
+    if (showAddText) {
+        AddTextDialog(
+            onAdd = { state.addText(it) },
+            onDismiss = { showAddText = false },
+        )
+    }
     if (showCanvas) CanvasDialog(state, onClear = { showClear = true }) { showCanvas = false }
     if (showColor) {
         ColorDialog(
@@ -229,7 +241,13 @@ private fun Avatar(profile: Profile?, onClick: () -> Unit) {
 // ------------------------------------------------------------------------------------------------
 
 @Composable
-private fun BottomDock(state: StudioState, onCustomColor: () -> Unit, onAddPhoto: () -> Unit) {
+private fun BottomDock(
+    state: StudioState,
+    onCustomColor: () -> Unit,
+    onAddPhoto: () -> Unit,
+    onAddText: () -> Unit,
+    onImportFont: () -> Unit,
+) {
     val line = MaterialTheme.colorScheme.outlineVariant
     Column(
         Modifier
@@ -240,14 +258,19 @@ private fun BottomDock(state: StudioState, onCustomColor: () -> Unit, onAddPhoto
             .animateContentSize(tween(220)),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        ToolRow(state, perRow = Tool.values().size)
+        ToolRow(state, perRow = Tool.values().size, iconSize = 40.dp)
         AnimatedContent(
-            targetState = state.tool == Tool.Photo,
+            targetState = state.tool,
             transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
             label = "dockMode",
-        ) { photoMode ->
-            if (photoMode) {
+        ) { tool ->
+            if (tool == Tool.Photo) {
                 PhotoControls(state, onAddPhoto)
+            } else if (tool == Tool.Text) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ColorPalette(state, wrap = false, onCustom = onCustomColor)
+                    TextControls(state, onAddText, onImportFont)
+                }
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     ColorPalette(state, wrap = false, onCustom = onCustomColor)
@@ -259,7 +282,13 @@ private fun BottomDock(state: StudioState, onCustomColor: () -> Unit, onAddPhoto
 }
 
 @Composable
-private fun SideDock(state: StudioState, onCustomColor: () -> Unit, onAddPhoto: () -> Unit) {
+private fun SideDock(
+    state: StudioState,
+    onCustomColor: () -> Unit,
+    onAddPhoto: () -> Unit,
+    onAddText: () -> Unit,
+    onImportFont: () -> Unit,
+) {
     val line = MaterialTheme.colorScheme.outlineVariant
     Column(
         Modifier
@@ -274,12 +303,17 @@ private fun SideDock(state: StudioState, onCustomColor: () -> Unit, onAddPhoto: 
     ) {
         DockSection("Tools") { ToolRow(state, perRow = 4) }
         AnimatedContent(
-            targetState = state.tool == Tool.Photo,
+            targetState = state.tool,
             transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
             label = "sideDockMode",
-        ) { photoMode ->
-            if (photoMode) {
+        ) { tool ->
+            if (tool == Tool.Photo) {
                 DockSection("Photo") { PhotoControls(state, onAddPhoto) }
+            } else if (tool == Tool.Text) {
+                Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                    DockSection("Colour") { ColorPalette(state, wrap = true, onCustom = onCustomColor) }
+                    DockSection("Text") { TextControls(state, onAddText, onImportFont) }
+                }
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
                     DockSection("Colour") { ColorPalette(state, wrap = true, onCustom = onCustomColor) }
@@ -287,6 +321,67 @@ private fun SideDock(state: StudioState, onCustomColor: () -> Unit, onAddPhoto: 
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TextControls(state: StudioState, onAddText: () -> Unit, onImportFont: () -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = state.importedFont?.let { "Font: ${it.name}" } ?: "Font: Default",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PixelButton(
+                text = "Add text",
+                onClick = onAddText,
+                modifier = Modifier.weight(1f),
+                glyph = Glyphs.Text,
+            )
+            PixelButton(
+                text = "Import font",
+                onClick = onImportFont,
+                modifier = Modifier.weight(1f),
+                kind = ButtonKind.Secondary,
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Size", style = MaterialTheme.typography.labelMedium)
+            Slider(
+                value = state.textSize,
+                onValueChange = { state.setTextSize(it) },
+                valueRange = 24f..200f,
+                modifier = Modifier.weight(1f).semantics { contentDescription = "Text size" },
+                colors = SliderDefaults.colors(
+                    thumbColor = MaterialTheme.colorScheme.primary,
+                    activeTrackColor = MaterialTheme.colorScheme.primary,
+                    inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant,
+                ),
+            )
+            Text(
+                text = state.textSize.toInt().toString(),
+                modifier = Modifier.width(36.dp),
+                textAlign = TextAlign.End,
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
+        val selected = state.selectedText
+        if (selected != null) {
+            PixelButton(
+                text = "Remove selected text",
+                onClick = { state.removeSelectedText() },
+                modifier = Modifier.fillMaxWidth(),
+                kind = ButtonKind.Secondary,
+                glyph = Glyphs.Trash,
+            )
+        }
+        Text(
+            "Tap text to select it, then drag to reposition.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -304,7 +399,7 @@ private fun DockSection(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun ToolRow(state: StudioState, perRow: Int) {
+private fun ToolRow(state: StudioState, perRow: Int, iconSize: androidx.compose.ui.unit.Dp = 48.dp) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Tool.values().toList().chunked(perRow).forEach { rowItems ->
             Row(Modifier.fillMaxWidth()) {
@@ -315,6 +410,7 @@ private fun ToolRow(state: StudioState, perRow: Int) {
                             label = tool.label,
                             onClick = { state.tool = tool },
                             selected = state.tool == tool,
+                            size = iconSize,
                         )
                     }
                 }
