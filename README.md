@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/social-preview.png" alt="Oiokart" width="640"></p>
+<p align="center"><img src="social-preview.png" alt="Oiokart" width="640"></p>
 
 # Oiokart
 
@@ -49,10 +49,10 @@ app/src/main/java/com/Oiokart/Dev/
   ui/studio/            model, renderer, drawing surface, docks, dialogs
 tools/                  scripts that generate the icon set and brand art
 store/                  512 px icon and 1024x500 feature graphic
-docs/                   social preview, logo, architecture notes
+Brand assets            social preview, logo, store graphics
 ```
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design decisions.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the design decisions.
 
 ## Privacy
 
