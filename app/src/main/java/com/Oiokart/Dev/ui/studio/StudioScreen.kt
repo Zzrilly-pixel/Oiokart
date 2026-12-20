@@ -351,7 +351,7 @@ private fun TextControls(state: StudioState, onAddText: () -> Unit, onImportFont
             Text("Size", style = MaterialTheme.typography.labelMedium)
             Slider(
                 value = state.textSize,
-                onValueChange = { state.setTextSize(it) },
+                onValueChange = { state.updateTextSize(it) },
                 valueRange = 24f..200f,
                 modifier = Modifier.weight(1f).semantics { contentDescription = "Text size" },
                 colors = SliderDefaults.colors(

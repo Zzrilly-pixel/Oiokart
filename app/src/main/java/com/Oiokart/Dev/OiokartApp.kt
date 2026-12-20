@@ -77,7 +77,7 @@ fun OiokartApp() {
                 if (font == null) {
                     message = "Couldn't import that font. Choose a valid TTF or OTF file under 16 MB."
                 } else {
-                    studio.setImportedFont(font)
+                    studio.applyImportedFont(font)
                     message = "Font imported: ${font.name}"
                 }
             }

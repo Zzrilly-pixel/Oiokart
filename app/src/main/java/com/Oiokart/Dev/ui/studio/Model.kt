@@ -237,12 +237,12 @@ class StudioState {
         if (tool == Tool.Eraser || tool == Tool.Photo) tool = Tool.Pen
     }
 
-    fun setTextSize(value: Float) {
+    fun updateTextSize(value: Float) {
         textSize = value
         if (tool == Tool.Text) selectedText?.size = value
     }
 
-    fun setImportedFont(font: ImportedFont) {
+    fun applyImportedFont(font: ImportedFont) {
         importedFont = font
         if (tool == Tool.Text) selectedText?.font = font
     }
