@@ -22,6 +22,7 @@ import com.Oiokart.Dev.data.Profile
 import com.Oiokart.Dev.data.ProfileStore
 import com.Oiokart.Dev.io.ProjectFile
 import com.Oiokart.Dev.io.loadPhoto
+import com.Oiokart.Dev.io.loadFont
 import com.Oiokart.Dev.io.renderPage
 import com.Oiokart.Dev.io.saveToGallery
 import com.Oiokart.Dev.io.sharePage
@@ -64,6 +65,20 @@ fun OiokartApp() {
                     val photo = studio.newPhoto(loaded.toImageBitmap(), loaded.encoded, loaded.isPng)
                     studio.addPhoto(photo)
                     message = "Photo added. Drag to move, pinch to resize."
+                }
+            }
+        }
+    }
+
+    val fontPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch {
+                val font = withContext(Dispatchers.IO) { loadFont(context, uri) }
+                if (font == null) {
+                    message = "Couldn't import that font. Choose a valid TTF or OTF file under 16 MB."
+                } else {
+                    studio.applyImportedFont(font)
+                    message = "Font imported: ${font.name}"
                 }
             }
         }
@@ -150,6 +165,7 @@ fun OiokartApp() {
         onAddPhoto = {
             photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         },
+        onImportFont = { fontPicker.launch(arrayOf("font/ttf", "font/otf", "application/octet-stream")) },
         onOpenProfile = { showProfile = true },
     )
 

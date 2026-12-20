@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -46,8 +47,36 @@ class StudioActions(
     val onSaveProject: () -> Unit,
     val onOpenProject: () -> Unit,
     val onAddPhoto: () -> Unit,
+    val onImportFont: () -> Unit,
     val onOpenProfile: () -> Unit,
 )
+
+@Composable
+fun AddTextDialog(onAdd: (String) -> Unit, onDismiss: () -> Unit) {
+    var text by remember { mutableStateOf("") }
+    PixelDialog(onDismiss) {
+        Text("Add text", style = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.height(14.dp))
+        TextField(
+            value = text,
+            onValueChange = { text = it.take(10_000) },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Your text") },
+            minLines = 3,
+            maxLines = 6,
+        )
+        Spacer(Modifier.height(16.dp))
+        PixelButton(
+            text = "Add to canvas",
+            onClick = { onAdd(text); onDismiss() },
+            modifier = Modifier.fillMaxWidth(),
+            glyph = Glyphs.Text,
+            enabled = text.isNotBlank(),
+        )
+        Spacer(Modifier.height(8.dp))
+        PixelButton("Cancel", onDismiss, Modifier.fillMaxWidth(), kind = ButtonKind.Quiet)
+    }
+}
 
 @Composable
 fun FileDialog(actions: StudioActions, onDismiss: () -> Unit) {

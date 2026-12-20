@@ -7,9 +7,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.nativeCanvas
 import kotlin.math.abs
 import kotlin.math.min
 
@@ -72,7 +74,7 @@ fun DrawScope.drawInk(ink: Ink) {
                 style = Stroke(width = ink.width),
             )
         }
-        Tool.Photo -> Unit
+        Tool.Photo, Tool.Text -> Unit
     }
 }
 
@@ -84,6 +86,24 @@ fun DrawScope.drawPhotoLayer(p: PhotoLayer) {
         translate(-p.image.width / 2f, -p.image.height / 2f)
     }) {
         drawImage(p.image)
+    }
+}
+
+/** Draws editable text using the same Android typeface on-screen and in exported images. */
+fun DrawScope.drawTextLayer(layer: TextLayer) {
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = layer.color.toArgb()
+        textSize = layer.size
+        textAlign = android.graphics.Paint.Align.CENTER
+        typeface = layer.font?.typeface ?: android.graphics.Typeface.DEFAULT
+    }
+    val lines = layer.text.split('\n')
+    val metrics = paint.fontMetrics
+    val lineHeight = (metrics.descent - metrics.ascent) * 1.15f
+    val firstBaseline = layer.center.y - (lines.size - 1) * lineHeight / 2f - (metrics.ascent + metrics.descent) / 2f
+    val canvas = drawContext.canvas.nativeCanvas
+    lines.forEachIndexed { index, line ->
+        canvas.drawText(line, layer.center.x, firstBaseline + index * lineHeight, paint)
     }
 }
 

@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import android.provider.OpenableColumns
 import android.util.Base64
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -26,6 +27,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.content.FileProvider
 import com.Oiokart.Dev.ui.studio.Guide
+import com.Oiokart.Dev.ui.studio.ImportedFont
 import com.Oiokart.Dev.ui.studio.Ink
 import com.Oiokart.Dev.ui.studio.Layer
 import com.Oiokart.Dev.ui.studio.PageFormat
@@ -34,14 +36,18 @@ import com.Oiokart.Dev.ui.studio.Papers
 import com.Oiokart.Dev.ui.studio.PhotoLayer
 import com.Oiokart.Dev.ui.studio.ProjectData
 import com.Oiokart.Dev.ui.studio.Tool
+import com.Oiokart.Dev.ui.studio.TextLayer
 import com.Oiokart.Dev.ui.studio.drawInk
 import com.Oiokart.Dev.ui.studio.drawPhotoLayer
+import com.Oiokart.Dev.ui.studio.drawTextLayer
+import com.Oiokart.Dev.ui.studio.importedFontFromBytes
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
 import java.io.OutputStream
+import java.io.ByteArrayOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -54,7 +60,7 @@ private fun stamp(): String = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).for
 // ------------------------------------------------------------------------------------------------
 
 /**
- * Renders the finished page at 2x (long side 2000 px): paper, then photos, then ink.
+ * Renders the finished page at 2x (long side 2000 px): paper, photos, ink, then editable text.
  * Guides are not included. Pass a copy of the layer list so it is safe to call off the main thread.
  */
 fun renderPage(layers: List<Layer>, paper: Color, format: PageFormat): Bitmap {
@@ -63,7 +69,7 @@ fun renderPage(layers: List<Layer>, paper: Color, format: PageFormat): Bitmap {
     val h = (format.h * f).toInt()
     val canvasSize = Size(w.toFloat(), h.toFloat())
 
-    // ink goes on its own transparent layer so the eraser only removes ink, never paper or photos
+    // Ink goes on its own transparent layer so the eraser never removes photos or text.
     val inkLayer = ImageBitmap(w, h)
     CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(inkLayer), canvasSize) {
         scale(f, Offset.Zero) {
@@ -78,6 +84,9 @@ fun renderPage(layers: List<Layer>, paper: Color, format: PageFormat): Bitmap {
             for (l in layers) if (l is PhotoLayer) drawPhotoLayer(l)
         }
         drawImage(inkLayer)
+        scale(f, Offset.Zero) {
+            for (l in layers) if (l is TextLayer) drawTextLayer(l)
+        }
     }
     return out.asAndroidBitmap()
 }
@@ -197,6 +206,36 @@ fun loadPhoto(context: Context, uri: Uri, maxSide: Int = 1600): LoadedPhoto? {
 
 fun LoadedPhoto.toImageBitmap(): ImageBitmap = bitmap.asImageBitmap()
 
+/** Loads and validates an imported TrueType or OpenType font without retaining its source URI. */
+fun loadFont(context: Context, uri: Uri): ImportedFont? {
+    val resolver = context.contentResolver
+    return try {
+        val bytes = ByteArrayOutputStream().use { output ->
+            resolver.openInputStream(uri)?.use { input ->
+                val buffer = ByteArray(8192)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    if (count == 0) continue
+                    total += count
+                    if (total > 16 * 1024 * 1024) return null
+                    output.write(buffer, 0, count)
+                }
+            } ?: return null
+            output.toByteArray()
+        }
+        val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        } ?: "Imported font"
+        importedFontFromBytes(name, bytes)
+    } catch (e: Exception) {
+        null
+    } catch (e: OutOfMemoryError) {
+        null
+    }
+}
+
 // ------------------------------------------------------------------------------------------------
 // Project files (.oiokart): the whole drawing, still editable, photos included
 // ------------------------------------------------------------------------------------------------
@@ -232,6 +271,19 @@ object ProjectFile {
                             .put("cy", l.center.y.toDouble())
                             .put("scale", l.scale.toDouble())
                             .put("data", Base64.encodeToString(l.encoded, Base64.NO_WRAP)),
+                    )
+                }
+                is TextLayer -> {
+                    arr.put(
+                        JSONObject()
+                            .put("type", "text")
+                            .put("text", l.text)
+                            .put("color", l.color.toArgb())
+                            .put("size", l.size.toDouble())
+                            .put("cx", l.center.x.toDouble())
+                            .put("cy", l.center.y.toDouble())
+                            .put("fontName", l.font?.name)
+                            .put("fontData", l.font?.let { Base64.encodeToString(it.bytes, Base64.NO_WRAP) }),
                     )
                 }
             }
@@ -282,6 +334,23 @@ object ProjectFile {
                                 isPng = o.optBoolean("png", false),
                                 center = Offset(o.getDouble("cx").toFloat(), o.getDouble("cy").toFloat()),
                                 scale = o.getDouble("scale").toFloat(),
+                            ),
+                        )
+                    }
+                    "text" -> {
+                        val text = o.getString("text")
+                        if (text.isBlank() || text.length > 10_000) continue
+                        val font = o.optString("fontData").takeIf { it.isNotEmpty() }?.let {
+                            val bytes = Base64.decode(it, Base64.DEFAULT)
+                            importedFontFromBytes(o.optString("fontName", "Imported font"), bytes)
+                        }
+                        layers.add(
+                            TextLayer(
+                                text = text,
+                                color = Color(o.getInt("color")),
+                                size = o.getDouble("size").toFloat().coerceIn(8f, 300f),
+                                font = font,
+                                center = Offset(o.getDouble("cx").toFloat(), o.getDouble("cy").toFloat()),
                             ),
                         )
                     }

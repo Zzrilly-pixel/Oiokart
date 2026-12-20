@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/social-preview.png" alt="Oiokart" width="640"></p>
+<p align="center"><img src="social-preview.png" alt="Oiokart" width="640"></p>
 
 # Oiokart
 
@@ -12,11 +12,11 @@ An art, design and sketching app for Android, for beginners and professionals.
 
 | Area | Details |
 | --- | --- |
-| Draw | Pen, marker, eraser, line, rectangle, oval. 15 colours plus a custom colour picker. Brush size 2 to 120. |
+| Draw | Pen, marker, eraser, line, rectangle, oval and editable text. Import TTF/OTF fonts, choose from 15 colours plus a custom colour picker, and adjust brush or text size. |
 | Photos | Add a photo from your gallery, drag to move, pinch to resize. Photos sit under your ink so you can trace them. |
 | Page | Square, 4:5, 9:16, 4:3 and 16:9 pages. Six paper colours. Grid, dots and ruled guides (guides are never exported). |
 | Export | Save a 2000 px PNG to your gallery, or share it to any app. |
-| Projects | Save a `.oiokart` project file with strokes and photos, and open it later to keep editing. |
+| Projects | Save a `.oiokart` project file with strokes, photos, text and imported fonts, and open it later to keep editing. |
 | Profile | First launch shows a welcome popup and a profile form (name, email, password). Stored on the device only. |
 | Design | Notched "pixel cut" shapes taken from the logo, pixel icons, spring animations, light and dark themes. |
 
@@ -49,10 +49,10 @@ app/src/main/java/com/Oiokart/Dev/
   ui/studio/            model, renderer, drawing surface, docks, dialogs
 tools/                  scripts that generate the icon set and brand art
 store/                  512 px icon and 1024x500 feature graphic
-docs/                   social preview, logo, architecture notes
+Brand assets            social preview, logo, store graphics
 ```
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design decisions.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the design decisions.
 
 ## Privacy
 
